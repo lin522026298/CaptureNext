@@ -32,6 +32,14 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Start-CaptureNext.ps1
 
 **如果原来能采集，现在提示密钥不可用：** 先核对当前账号、数据库路径、keyring 文件及读权限。确认旧材料与当前库不匹配或已失效后，为该账号重新取得并验证密钥，再恢复采集。详见[密钥故障排查](docs/configuration.md#密钥不可用时)；不要因此覆盖档案或误以为历史已经丢失。
 
+## 上游项目与资料来源
+
+- Windows 微信 4.x 数据库和图片密钥的外部项目，支持版本见其原仓。 [wx_key](https://github.com/ycccccccy/wx_key)
+- Windows 旧版和 4.x 的历史研究资料。PyWxDump 原仓目前主要保留项目说明。 [PyWxDump](https://github.com/xaoyaoo/PyWxDump) · [腾讯 WCDB](https://github.com/Tencent/wcdb)
+- 其他设备资料的独立参考。wechat-dump 用于解析已解密的 Android 数据，WechatExporter 面向 iPhone 备份。官方迁移适用范围见微信客户端帮助。 [wechat-dump](https://github.com/ppwwyyxx/wechat-dump) · [WechatExporter](https://github.com/BlueMatthew/WechatExporter) · [聊天记录迁移、备份与恢复](https://www.honor.com/cn/support/content/zh-cn15833954/)
+
+以上外部工具及其他设备流程不随 CaptureNext 发布。持续采集使用配置时提供的 Windows 4.x 数据目录与对应 keyring。
+
 ## 日常阅读与故障恢复
 
 - 会话列表、可读联系人名称、日期／类型／发送者筛选、搜索及前后文跳转。
