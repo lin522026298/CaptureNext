@@ -34,7 +34,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Start-CaptureNext.ps1
 
 ## 上游项目与资料来源
 
-- Windows 微信 4.x 数据库和图片密钥的外部项目，支持版本见其原仓。 [wx_key](https://github.com/ycccccccy/wx_key)
+- Windows 微信 4.x 数据库和图片密钥的历史项目。当前原仓保留说明，未提供可下载发行包。 [wx_key](https://github.com/ycccccccy/wx_key)
 - Windows 旧版和 4.x 的历史研究资料。PyWxDump 原仓目前主要保留项目说明。 [PyWxDump](https://github.com/xaoyaoo/PyWxDump) · [腾讯 WCDB](https://github.com/Tencent/wcdb)
 - 其他设备资料的独立参考。wechat-dump 用于解析已解密的 Android 数据，WechatExporter 面向 iPhone 备份。官方迁移适用范围见微信客户端帮助。 [wechat-dump](https://github.com/ppwwyyxx/wechat-dump) · [WechatExporter](https://github.com/BlueMatthew/WechatExporter) · [聊天记录迁移、备份与恢复](https://www.honor.com/cn/support/content/zh-cn15833954/)
 
