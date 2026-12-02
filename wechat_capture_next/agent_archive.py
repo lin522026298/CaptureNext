@@ -90,19 +90,9 @@ def scoped(archive, account, ident):
 
 
 def conversations(archive, args):
-    query = args.query or ''
-    like = '%'+query.replace('\\','\\\\').replace('%','\\%').replace('_','\\_')+'%'
-    sql = 'WHERE o.account_alias=?'
-    params = [args.account]
-    if query:
-        sql += " AND (o.conversation_id LIKE ? ESCAPE '\\'"
-        params.append(like)
-        if viewer._present(archive,'next_viewer_identity'):
-            sql += " OR EXISTS(SELECT 1 FROM next_viewer_identity i WHERE i.account_alias=o.account_alias AND i.username=o.conversation_id AND i.name LIKE ? ESCAPE '\\')"
-            params.append(like)
-        sql += ')'
-    rows = [dict(r) for r in archive._db.execute('''SELECT o.account_alias,o.conversation_id,
-        count(*) AS message_count,max(o.event_time) AS last_time '''+viewer._representatives(archive)+sql+'''
+    prefix,source,where,params = viewer._conversation_query(archive,args.query,account=args.account)
+    rows = [dict(r) for r in archive._db.execute(prefix+'''SELECT o.account_alias,o.conversation_id,
+        count(*) AS message_count,max(o.event_time) AS last_time '''+source+where+'''
         GROUP BY o.account_alias,o.conversation_id ORDER BY last_time DESC,o.conversation_id
         LIMIT ? OFFSET ?''',(*params,args.limit+1,args.offset))]
     return dict(rows=viewer.decorate(archive,rows[:args.limit]),next_offset=args.offset+args.limit if len(rows)>args.limit else None)

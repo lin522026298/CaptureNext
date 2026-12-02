@@ -2,6 +2,7 @@ from copy import deepcopy
 import unittest
 from wechat_capture_next.compact_archive import CompactArchive
 from wechat_capture_next import viewer
+from wechat_capture_next.viewer_access import INDEX
 from tests.test_wua_store import observation
 
 
@@ -20,6 +21,8 @@ class ViewerTests(unittest.TestCase):
         self.assertEqual(result['anchor_position'],99)
         self.assertEqual(result['rows'][20]['logical_id'],selected['logical_id'])
         self.assertEqual(viewer.conversations(archive)['rows'][0]['message_count'],180)
+        group=rows[0]['conversation_id']
+        self.assertEqual(viewer.conversations(archive,search=group)['rows'][0]['message_count'],180)
         self.assertTrue(all(r['sender_id']=='s1' for r in viewer.messages(archive,sender_id='s1')['rows']))
 
     def test_detail_preserves_conflict_raw_unknowns_and_not_latest_claim(self):
@@ -39,9 +42,18 @@ class ViewerTests(unittest.TestCase):
         archive._db.execute('CREATE TABLE next_viewer_identity(source_id,account_alias,username,name,kind,snapshot_id)')
         archive._db.executemany('INSERT INTO next_viewer_identity VALUES(?,?,?,?,?,?)',
             [('a','synthetic-account','room'+str(i),'same name','remark','evidence') for i in range(2)])
-        result=viewer.conversations(archive,search='same name')
-        self.assertEqual(len(result['rows']),2)
-        self.assertEqual({r['conversation_name'] for r in result['rows']},{'same name'})
+        archive._db.execute('INSERT INTO next_viewer_identity VALUES(?,?,?,?,?,?)',
+            ('b','synthetic-account','room0','same name room','nick_name','newer'))
+        archive._db.execute('CREATE INDEX IF NOT EXISTS '+INDEX+
+            ' ON logical_record(representative_observation_id,logical_id,conflict_count)')
+        for query in ('same name','room'):
+            result=viewer.conversations(archive,search=query,limit=1)
+            first=result['rows']; second=viewer.conversations(archive,search=query,
+                limit=1,offset=result['next_offset'])['rows']
+            self.assertEqual([r['conversation_id'] for r in first+second],['room0','room1'])
+            self.assertEqual([r['message_count'] for r in first+second],[1,1])
+            self.assertEqual([r['conversation_name'] for r in first+second],
+                ['same name / same name room','same name'])
 
     def test_unknown_conversation_context_never_leaks_other_conversations(self):
         archive=self.archive()

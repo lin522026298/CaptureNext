@@ -1083,8 +1083,8 @@
     },
     {
       "path": "wechat_capture_next/tests/test_viewer.py",
-      "size": 5475,
-      "sha256": "2bbe94b4287eb997358fa3041fc08866e2260c754fe1bd64f6313f651eb7791c"
+      "size": 6360,
+      "sha256": "ca020e7562b9aac3ac2986b6910fd931f7566c17cabdb038bdc9d8d4ebd36f36"
     },
     {
       "path": "wechat_capture_next/tests/test_viewer_access.py",
@@ -1138,8 +1138,8 @@
     },
     {
       "path": "wechat_capture_next/viewer.py",
-      "size": 8948,
-      "sha256": "99bd25356b7cf3d684aa13e2cec5b8a3b7d9e677c515719c8df9bf77b9be7b12"
+      "size": 9989,
+      "sha256": "6db58ee81e588c630742daeaf2c0c98fef73576c9fa5ffb9ac79148383bcead9"
     },
     {
       "path": "wechat_capture_next/viewer_access.py",
@@ -1368,8 +1368,8 @@
     },
     {
       "path": "CHANGELOG.md",
-      "size": 1618,
-      "sha256": "2e2a11f73b433880750a5707fc279a2e27f2e8b6c33edfbc7c8b31ad4969ef48"
+      "size": 2005,
+      "sha256": "8a48179a060debd97d64e40a9fc3de356745ae46bee113eb12a1492f03fc4a79"
     },
     {
       "path": "Configure-CaptureNext.ps1",
@@ -1403,8 +1403,8 @@
     },
     {
       "path": "README.md",
-      "size": 8232,
-      "sha256": "7e6dd0b015b119e06399c8868f8d4b5b18d8e76330988b591f9002cc8ddd1922"
+      "size": 9180,
+      "sha256": "6307c73d253568345641cbe0d1867dc5dbb9eddb5f492002f67db333acf97d4c"
     },
     {
       "path": "requirements-build.lock",
@@ -1473,13 +1473,13 @@
     },
     {
       "path": "wechat_capture_next/agent_archive.py",
-      "size": 15174,
-      "sha256": "85bbb4e802dd12d3cbcf3769f15068982c9d146158e9dd56ce6831cb01ac6ab5"
+      "size": 14697,
+      "sha256": "c64959c41044d6ee11ba9cf8ba8d7450ed9ef2930eda70578b07599904be0e82"
     },
     {
       "path": "wechat_capture_next/tests/test_agent_archive.py",
-      "size": 8498,
-      "sha256": "f0cd6f8b36087791f92631af44d7876d6f88acfaa0bf7b9334d3a5d16ce4018e"
+      "size": 9709,
+      "sha256": "6ef360598e49a23a5dc0a990235e021ebe7b7f483e6a2c06947b01651a0621f4"
     }
   ]
 }

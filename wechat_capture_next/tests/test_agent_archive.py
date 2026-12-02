@@ -94,6 +94,22 @@ class AgentArchiveTests(unittest.TestCase):
             self.call('detail','--account','two','--id',self.ids['one','1'])
         self.assertEqual(old,{str(p):p.stat().st_size for p in self.path.parent.iterdir()})
 
+    def test_conversation_name_matches_history_without_leaking_other_accounts(self):
+        with closing(sqlite3.connect(self.path)) as db, db:
+            db.execute('CREATE TABLE next_viewer_identity(source_id,account_alias,username,name,kind,snapshot_id)')
+            db.executemany('INSERT INTO next_viewer_identity VALUES(?,?,?,?,?,?)',[
+                ('one','one','room',name,'session_title',str(i))
+                for i,name in enumerate(['群_100%\\room','群_100%\\room','旧群名'])
+            ]+[('one','one','missing','群_100%\\room','session_title','old'),
+               ('two','two','room','另一个群','session_title','new')])
+        for query in ('旧群名','_100%\\','room'):
+            with self.subTest(query=query):
+                page=self.call('conversations','--account','one','--query',query,'--limit',1)
+                self.assertEqual([(r['conversation_id'],r['message_count']) for r in page['rows']],[('room',4)])
+                self.assertIsNone(page['next_offset'])
+        for account,query in [('two','旧群名'),('one','另一个群'),('one','群%room')]:
+            self.assertEqual(self.call('conversations','--account',account,'--query',query)['rows'],[])
+
     def test_file_candidate_cannot_export_and_verified_types_roundtrip(self):
         target = self.root/'unverified.bin'
         page = self.call('attachments','--account','one','--id',self.ids['one',self.file_type])['file_video']

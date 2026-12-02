@@ -7,18 +7,43 @@ import json
 import re
 
 
-def _representatives(archive,observation='o',logical='l'):
+def _representatives(archive,observation='o',logical='l',*,observations=None):
     from .viewer_access import present,INDEX
+    source=observations or 'observation_record '+observation
     if present(archive):
-        return ('FROM observation_record '+observation+' CROSS JOIN logical_record '+logical+
+        return ('FROM '+source+' CROSS JOIN logical_record '+logical+
             ' INDEXED BY '+INDEX+' ON '+logical+'.representative_observation_id='+observation+'.observation_id ')
-    return ('FROM observation_record '+observation+' JOIN message_link vlink ON vlink.observation_id='+observation+'.observation_id '
+    return ('FROM '+source+' JOIN message_link vlink ON vlink.observation_id='+observation+'.observation_id '
         'JOIN logical_record '+logical+' ON '+logical+'.logical_id=vlink.logical_id AND '+
         logical+'.representative_observation_id='+observation+'.observation_id ')
 
 
 def _present(archive,table):
     return archive._db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",(table,)).fetchone() is not None
+
+
+def _conversation_query(archive,search,*,account=None):
+    if not search:
+        where='WHERE o.account_alias=?' if account is not None else ''
+        return '',_representatives(archive),where,[] if account is None else [account]
+
+    literal='%'+search.replace('\\','\\\\').replace('%','\\%').replace('_','\\_')+'%'
+    scope='account_alias=? AND ' if account is not None else ''
+    parameters=[literal] if account is None else [account,literal]
+    # Match names once in the much smaller identity table, not once per message.
+    # UNION keeps historical aliases and ID matches from multiplying message counts.
+    ids=("SELECT DISTINCT account_alias,conversation_id FROM observation_record WHERE "+
+        scope+"conversation_id LIKE ? ESCAPE '\\'")
+    if _present(archive,'next_viewer_identity'):
+        # A substring can't use the name lookup index. Walking that index by
+        # account and fetching names from the table causes scattered reads.
+        ids+=(" UNION SELECT account_alias,username FROM next_viewer_identity NOT INDEXED WHERE "+
+            scope+"name LIKE ? ESCAPE '\\'")
+        parameters*=2
+    prefix='WITH matches(account_alias,conversation_id) AS MATERIALIZED ('+ids+') '
+    observations=('matches CROSS JOIN observation_record o ON '
+        'o.account_alias IS matches.account_alias AND o.conversation_id=matches.conversation_id')
+    return prefix,_representatives(archive,observations=observations),'',parameters
 
 
 def names(archive,account,username):
@@ -51,18 +76,10 @@ def decorate(archive,rows):
 
 
 def conversations(archive,*,limit=50,offset=0,search=''):
-    parameters=[];where=''
-    if search:
-        literal='%'+search.replace('\\','\\\\').replace('%','\\%').replace('_','\\_')+'%'
-        where="WHERE o.conversation_id LIKE ? ESCAPE '\\'"
-        parameters.append(literal)
-        if _present(archive,'next_viewer_identity'):
-            where+=''' OR EXISTS(SELECT 1 FROM next_viewer_identity i WHERE i.account_alias=o.account_alias
-                AND i.username=o.conversation_id AND i.name LIKE ? ESCAPE '\\')'''
-            parameters.append(literal)
-    rows=[dict(r) for r in archive._db.execute('''SELECT o.account_alias,o.conversation_id,
+    prefix,source,where,parameters=_conversation_query(archive,search)
+    rows=[dict(r) for r in archive._db.execute(prefix+'''SELECT o.account_alias,o.conversation_id,
         count(*) message_count,min(o.event_time) first_time,max(o.event_time) last_time,
-        sum(l.conflict_count>0) messages_with_conflict '''+_representatives(archive)+where+'''
+        sum(l.conflict_count>0) messages_with_conflict '''+source+where+'''
         GROUP BY o.account_alias,o.conversation_id ORDER BY max(o.event_time) DESC,
         o.account_alias,o.conversation_id LIMIT ? OFFSET ?''',[*parameters,limit,offset])]
     return dict(rows=decorate(archive,rows),next_offset=offset+len(rows) if len(rows)==limit else None,
