@@ -157,6 +157,38 @@ def scoped_attachment_page(page, *, image=False):
     return page
 
 
+def _retained_image_parameters(cache, base, state, binding, account):
+    """Use only this installation's sealed media file, never a restore's host."""
+    from .assets import _file as regular
+    if binding is not None:
+        raise Refusal('image_parameters_unavailable_for_restore')
+    folder = base/'recovery-materials'
+    path = folder/'media-parameters.private.json'
+    owner = folder/'OWNER.private.json'
+    try:
+        config = state/'config.private.json'
+        regular(config)
+        if json.loads(config.read_text('utf-8')).get('account_alias') != account:
+            raise Refusal('image_parameters_unavailable_for_account')
+        if regular(owner).st_size > 1024**2 or regular(path).st_size > 1024**2:
+            raise Refusal('image_parameters_invalid')
+        with cold_input(owner), cold_input(path):
+            manifest = json.loads(owner.read_text('utf-8-sig'))
+            record = manifest['files'][path.name]
+            if (manifest['schema'] != 'next-retained-recovery-materials-1'
+                    or record['bytes'] != path.stat().st_size
+                    or record['sha256'] != hashlib.sha256(path.read_bytes()).hexdigest()):
+                raise Refusal('image_parameters_invalid')
+            if not image_media.load_keys(cache,path)['loaded_candidates']:
+                raise Refusal('image_parameters_missing')
+    except Refusal:
+        raise
+    except FileNotFoundError:
+        raise Refusal('image_parameters_missing') from None
+    except (OSError,ValueError,KeyError,TypeError,AttributeError,RuntimeError):
+        raise Refusal('image_parameters_invalid') from None
+
+
 def execute(args):
     base,state,union,binding = roots(args.root)
     path = union/'archive.wua.sqlite'
@@ -229,9 +261,16 @@ def execute(args):
         if args.expected_md5 not in {h['md5'] for h in claims if h['role']!='thumbnail'}:
             raise Refusal('image_requires_explicit_message_content_checksum')
         cache = image_media.ImageCache()
-        ready = cache.prepare(archive,catalog,objects,expected_md5=args.expected_md5,**opts)
-        if ready['status']!='ready' or not ready['content_checksum_matches']:
-            raise Refusal('image_not_decodable_or_content_checksum_does_not_match')
+        ready = cache.prepare(archive,catalog,objects,expected_md5=args.expected_md5,
+            load_v2=lambda: _retained_image_parameters(cache,base,state,binding,args.account),**opts)
+        if ready['status']=='file_missing':
+            raise Refusal('image_object_missing')
+        if ready['status']!='ready':
+            if ready.get('reason') in ('image_preview_size_limit_only','image_memory_preview_budget_only'):
+                raise Refusal('image_preview_limit')
+            raise Refusal('image_decode_failed')
+        if not ready['content_checksum_matches']:
+            raise Refusal('image_content_checksum_mismatch')
         image = cache.read(ready['artifact_id'])
         return dict(kind='image',representation='verified_decoded_image',mime=image.content_type,
             raw_sha256=args.sha,**output_bytes(target,[image.data],ready['image']['sha256']))

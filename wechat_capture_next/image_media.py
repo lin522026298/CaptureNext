@@ -204,7 +204,7 @@ class ImageCache:
             return binary
     def clear(self):
         with self.lock:self.entries.clear();self.bytes=0;self.candidates=()
-    def prepare(self,archive,catalog,objects,*,logical_id,sha,expected_md5):
+    def prepare(self,archive,catalog,objects,*,logical_id,sha,expected_md5,load_v2=None):
         listing=candidates(archive,catalog,logical_id,selected_sha=sha,expected_md5=expected_md5,limit=1);selected=listing['rows']
         if not selected:raise ValueError('original is not a retained candidate for this message checksum')
         size=selected[0]['bytes'];ident=hashlib.sha256(canonical([IMAGE_CODEC,sha]).encode()).hexdigest()
@@ -224,6 +224,8 @@ class ImageCache:
                 raw_preserved=True,sha256_original_bytes_verified=True)
             if entry is None:
                 command=([sys.executable,'--media-worker'] if getattr(sys,'frozen',False) else [sys.executable,'-m','wechat_capture_next.media_decode'])
+                if load_v2 is not None and raw.startswith(bytes.fromhex('070856320807')):
+                    load_v2()
                 request=dict(kind='image_bytes',data=base64.b64encode(raw).decode('ascii'),
                     candidates=[dict(aes_hex=c.key.hex(),xor_byte=c.xor_byte) for c in self.candidates])
                 raw_container='v2' if raw.startswith(bytes.fromhex('070856320807')) else 'v1' if raw.startswith(bytes.fromhex('070856310807')) else 'other'

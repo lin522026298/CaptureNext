@@ -131,6 +131,38 @@ class AgentArchiveTests(unittest.TestCase):
         self.verify_export('image','3',self.image_sha,self.png,('--expected-md5',self.image_md5))
         self.verify_export('voice','34',self.voice_sha,self.voice)
 
+    def test_v2_export_requires_local_account_and_sealed_parameters(self):
+        import struct
+        from cryptography.hazmat.primitives.ciphers import Cipher,algorithms,modes
+        from tools.decode_weixin_dat import V2_MAGIC
+        key=b'synthetic-key-16'
+        cipher=Cipher(algorithms.AES(key),modes.ECB()).encryptor()
+        blob=(V2_MAGIC+struct.pack('<II',16,len(self.png)-16)+b'\x01'
+              +cipher.update(self.png[:16]+bytes([16])*16)+cipher.finalize()
+              +bytes(b^91 for b in self.png[16:]))
+        sha,_=self.asset(blob,'Image/'+self.image_md5+'.dat')
+        target=self.root/'checked.png'
+        def export():
+            return self.call('export','--account','one','--id',self.ids['one','3'],
+                '--kind','image','--sha',sha,'--expected-md5',self.image_md5,'--out',target)
+        with self.assertRaisesRegex(Refusal,'unavailable_for_account'):export()
+        (self.state/'config.private.json').write_text('{"account_alias":"one"}',encoding='utf-8')
+        with self.assertRaisesRegex(Refusal,'image_parameters_missing'):export()
+        folder=self.state.parent/'recovery-materials';folder.mkdir()
+        path=folder/'media-parameters.private.json'
+        data=json.dumps({'entries':[dict(aes_hex=key.hex(),xor_byte=91)]}).encode()
+        path.write_bytes(data)
+        owner=folder/'OWNER.private.json'
+        def seal(digest):
+            owner.write_text(json.dumps(dict(schema='next-retained-recovery-materials-1',
+                files={path.name:dict(bytes=len(data),sha256=digest)})),encoding='utf-8')
+        seal('0'*64)
+        with self.assertRaisesRegex(Refusal,'image_parameters_invalid'):export()
+        self.assertFalse(target.exists())
+        seal(hashlib.sha256(data).hexdigest())
+        export()
+        self.assertEqual(target.read_bytes(),self.png)
+
     def test_active_writer_committed_wal_visible_uncommitted_not_visible(self):
         with CompactArchive(self.path) as writer:
             writer._db.execute('PRAGMA journal_mode=WAL')
