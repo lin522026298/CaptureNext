@@ -148,8 +148,8 @@
     },
     {
       "path": "wechat_capture_next/attachment_preview.py",
-      "size": 8445,
-      "sha256": "6cd39d0feeff9321e1e9c03bcbf3a65175d1bcb76cf54eff2dde04f3629a35c2"
+      "size": 8454,
+      "sha256": "ce89e9933f7303b0d741d52a325188c94f69ceeb30dae487e11fab92111470f5"
     },
     {
       "path": "wechat_capture_next/backup.py",
@@ -383,8 +383,8 @@
     },
     {
       "path": "wechat_capture_next/file_media.py",
-      "size": 21909,
-      "sha256": "af46e35ca49816e77d0097f371bb6bc89e0cda9437af568e1c51301c28582d3d"
+      "size": 22608,
+      "sha256": "9c9bd030e0b4efb8e97f9ae0ab9153636875cdddeca116a25016bdc7b583cff2"
     },
     {
       "path": "wechat_capture_next/first_run.py",
@@ -393,8 +393,8 @@
     },
     {
       "path": "wechat_capture_next/image_media.py",
-      "size": 17450,
-      "sha256": "7f1ae0de3c01be3b221270fdcae981947b39d647ceddc842cd6ef76e8335f7a7"
+      "size": 17952,
+      "sha256": "efbb2d2596ca23ab5e67f7c75b55dcd31afda4c30beadbda18a1b448540aa24f"
     },
     {
       "path": "wechat_capture_next/live_probe.py",
@@ -493,13 +493,13 @@
     },
     {
       "path": "wechat_capture_next/product.py",
-      "size": 42710,
-      "sha256": "8d470003458307f0df5c751d05dd4ca5caa0cdf8af0b99e0ac8effa45086ae83"
+      "size": 42959,
+      "sha256": "3744e47cc4bc01729c7b2822f8332d69ee556ed28020a25eaba34c18a5357741"
     },
     {
       "path": "wechat_capture_next/product_host.py",
-      "size": 10722,
-      "sha256": "9f6bc33a78fd347c58fe02f6fd87bd81b3d6f84a131138bcd95a38b4f7d44931"
+      "size": 11299,
+      "sha256": "d91f11e7d58b5dd2fd67982098ce8da3ebf34c001d4aba06ea9d13e6fab2d827"
     },
     {
       "path": "wechat_capture_next/product_journal.py",
@@ -513,8 +513,8 @@
     },
     {
       "path": "wechat_capture_next/product_web/app.js",
-      "size": 54050,
-      "sha256": "459dfe1010d429d22a55e96f70e7a6079af275bb21fb7ccabb5fbf54e8da0781"
+      "size": 55162,
+      "sha256": "c55921c8ad308fe69579009cfd268b79e041122edcb3c0ef10c716fc809abee9"
     },
     {
       "path": "wechat_capture_next/product_web/index.html",
@@ -828,8 +828,8 @@
     },
     {
       "path": "wechat_capture_next/tests/test_file_media.py",
-      "size": 19075,
-      "sha256": "b8c368a5530e32088c81d310e998619cf0a7ce9cf0b5301658162c4542f29a36"
+      "size": 19917,
+      "sha256": "f29d4d08fbfb999352f41dd12f5e7032271e313191db04714effb39de38888cf"
     },
     {
       "path": "wechat_capture_next/tests/test_first_run.py",
@@ -838,8 +838,8 @@
     },
     {
       "path": "wechat_capture_next/tests/test_image_media.py",
-      "size": 19758,
-      "sha256": "350a8d99ceb37314a892c4832e7e4dde7ed8e361861ff89e7f9f4da74052a336"
+      "size": 20323,
+      "sha256": "591e7c3ff3a2ce4c293b662e541c6f17af82de69ef44b0917603dbbddaa41756"
     },
     {
       "path": "wechat_capture_next/tests/test_journal_backup_uncertainty.py",
@@ -1083,8 +1083,8 @@
     },
     {
       "path": "wechat_capture_next/tests/test_viewer.py",
-      "size": 6360,
-      "sha256": "ca020e7562b9aac3ac2986b6910fd931f7566c17cabdb038bdc9d8d4ebd36f36"
+      "size": 8524,
+      "sha256": "f3da9d46dbc1abe34e989a7a82e30c5cc5974c2f8855f86ebb46e71dee599ab0"
     },
     {
       "path": "wechat_capture_next/tests/test_viewer_access.py",
@@ -1138,8 +1138,8 @@
     },
     {
       "path": "wechat_capture_next/viewer.py",
-      "size": 9989,
-      "sha256": "6db58ee81e588c630742daeaf2c0c98fef73576c9fa5ffb9ac79148383bcead9"
+      "size": 12143,
+      "sha256": "48ac3d600490d3b374a951366b595efd0dafad8dcf92c24c75a4501be7956f1d"
     },
     {
       "path": "wechat_capture_next/viewer_access.py",
@@ -1368,8 +1368,8 @@
     },
     {
       "path": "CHANGELOG.md",
-      "size": 2409,
-      "sha256": "433f35fad69331ff2808cb44b4a0f8ece66793c2bb44da4ab25562b8f11a970d"
+      "size": 2910,
+      "sha256": "5a8ae4173da2e5f155de9bf4a704eed8f19eb27c326a9c8fcebaedc79ef28eff"
     },
     {
       "path": "Configure-CaptureNext.ps1",
@@ -1468,18 +1468,23 @@
     },
     {
       "path": "docs/agents.md",
-      "size": 9712,
-      "sha256": "55e7e53d76405188d77e8c9e1440d16e2d00a583e5f8180861480c993f43b441"
+      "size": 10320,
+      "sha256": "e3799046facca74465791648398ef1af4c00a164498af330862f9dafebe989ce"
     },
     {
       "path": "wechat_capture_next/agent_archive.py",
-      "size": 16711,
-      "sha256": "b7e280f3fd667f63da530054df2ebefadad9ae091dc80f36e710c1e96b60d16e"
+      "size": 17623,
+      "sha256": "3125f0cb65900ebdc1bf2a9d9679b17b1437f7673ca451773468bb4aa09c3276"
     },
     {
       "path": "wechat_capture_next/tests/test_agent_archive.py",
-      "size": 11546,
-      "sha256": "18adcc06f129c6ba361df98531866e82529f08ccfd647a9e57affd7746faa567"
+      "size": 12482,
+      "sha256": "6cc7e3939022fb27005b62220f2b976a29a67007615c539d542f607d5523af40"
+    },
+    {
+      "path": "wechat_capture_next/special_text.py",
+      "size": 3324,
+      "sha256": "dfba442928dee38ed95953e491bf137a717c3387933c0d6bf107461760bc02b5"
     }
   ]
 }

@@ -13,7 +13,7 @@ import os
 from pathlib import PureWindowsPath
 import re
 
-from defusedxml import ElementTree as XML
+from .special_text import parse
 
 from .paths import local_absolute
 from .union_assets import _blocks
@@ -71,7 +71,7 @@ def hints(archive, logical_id, *, kind=None):
         if start < 0 or len(body) > MAX_XML:
             unsupported += 1; continue
         try:
-            root = XML.fromstring(body[start:])
+            root = parse(body[start:])
         except Exception:
             unsupported += 1; continue
         if root.tag != 'msg':
@@ -237,8 +237,8 @@ def _path_basis(path, claim, *, size=None):
     return result
 
 
-def candidates(archive, catalog, logical_id, *, kind=None, after='', selected_sha=None, limit=50):
-    """Metadata-only candidates, all history paginated, no original-byte scan."""
+def candidates(archive, catalog, logical_id, *, kind=None, after='', selected_sha=None, limit=50, objects=None):
+    """With a bound CAS, also check renamed files of the explicitly claimed size."""
     if after and not _SHA.fullmatch(after):
         raise ValueError('invalid attachment cursor')
     if selected_sha is not None and (not isinstance(selected_sha, str) or not _SHA.fullmatch(selected_sha)):
@@ -260,12 +260,23 @@ def candidates(archive, catalog, logical_id, *, kind=None, after='', selected_sh
         cursor = db.execute('SELECT file_sha,bytes,source_id,relative_path FROM '+table+' WHERE '+where+' ORDER BY file_sha', args)
 
         def stream(cursor=cursor, scope=scope):
+            checked=None
+            digest=None
             for sha, size, source, path in cursor:
                 if not isinstance(sha, str) or not _SHA.fullmatch(sha) or type(size) is not int or size < 0:
                     raise ValueError('invalid retained attachment metadata')
                 evidence = []
                 for claim in [*result['claims'],*native]:
                     basis = _path_basis(path, claim, size=size)
+                    if (not basis and objects is not None and claim.get('kind')=='file'
+                            and claim.get('md5') and size==claim['bytes']):
+                        if checked!=sha:
+                            checked=sha
+                            digest=None
+                            if objects.execute('SELECT 1 FROM file WHERE hash=?',(sha,)).fetchone():
+                                digest,_=_consume(objects,dict(file_sha=sha,bytes=size))
+                        if digest==claim['md5']:
+                            basis=['verified_content_digest_and_size_after_rename']
                     if basis:
                         evidence.append(dict(scope=scope, source_id=source, relative_path=path,
                             claim=claim, basis=basis, length_matches=claim['bytes'] is None or claim['bytes'] == size))
@@ -296,9 +307,9 @@ def candidates(archive, catalog, logical_id, *, kind=None, after='', selected_sh
         limitation='No time matching. Names and MD5 do not prove physical origin or identify duplicate messages.')
 
 
-def _selected(archive, catalog, logical_id, sha, kind):
+def _selected(archive, catalog, logical_id, sha, kind, objects):
     validate_request(dict(logical_id=logical_id, sha=sha, kind=kind))
-    rows = candidates(archive, catalog, logical_id, kind=kind, selected_sha=sha, limit=1)['rows']
+    rows = candidates(archive, catalog, logical_id, kind=kind, selected_sha=sha, limit=1, objects=objects)['rows']
     if not rows:
         raise ValueError('object is not a retained candidate for this message')
     return rows[0]
@@ -326,7 +337,7 @@ def _result(row, claims, md5, length):
 
 
 def verify(archive, catalog, objects, *, logical_id, sha, kind=None):
-    row = _selected(archive, catalog, logical_id, sha, kind)
+    row = _selected(archive, catalog, logical_id, sha, kind, objects)
     if objects.execute('SELECT 1 FROM file WHERE hash=?', (sha,)).fetchone() is None:
         return dict(status='file_missing', file_sha=sha, bytes=row['bytes'],
             reason='selected_object_not_in_bound_cas_other_sources_not_claimed_absent',
@@ -362,7 +373,7 @@ def export(archive, catalog, objects, *, logical_id, sha, destination, protected
         raise ValueError('export overlaps protected archive, CAS, or source root')
     if not target.parent.is_dir():
         raise ValueError('explicit existing output directory required')
-    row = _selected(archive, catalog, logical_id, sha, kind)
+    row = _selected(archive, catalog, logical_id, sha, kind, objects)
     if objects.execute('SELECT 1 FROM file WHERE hash=?', (sha,)).fetchone() is None:
         raise FileNotFoundError('selected original is not in the bound CAS')
     claims = hints(archive, logical_id, kind=kind)['claims']

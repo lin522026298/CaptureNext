@@ -83,13 +83,39 @@ class ViewerTests(unittest.TestCase):
                 with self.subTest(filters=filters,offset=offset):
                     expected=archive.list_messages(limit=7,offset=offset,**filters)
                     actual=viewer.messages(archive,limit=7,offset=offset,**filters)['rows']
-                    self.assertEqual([{k:v for k,v in row.items() if k not in ('sender_name','conversation_name')} for row in actual],expected)
+                    self.assertEqual([{k:v for k,v in row.items() if k not in ('sender_name','conversation_name','search_match')} for row in actual],expected)
+        row=viewer.messages(archive,search='searchable')['rows'][0]
+        query='message body 10' if 'searchable' in row['body_text'] else 'searchable'
+        match=viewer.messages(archive,search=query)['rows'][0]['search_match']
+        self.assertFalse(match['is_representative'])
+        self.assertIn(query,match['snippet'])
         queries=[];archive._db.set_trace_callback(queries.append)
         viewer.messages(archive,limit=7,offset=70)
         archive._db.set_trace_callback(None)
         self.assertTrue(any('SELECT vl.logical_id' in q for q in queries))
         self.assertTrue(any('logical_message WHERE logical_id IN' in q for q in queries))
         self.assertFalse(any(q.startswith('SELECT m.* FROM logical_message') for q in queries))
+
+
+    def test_card_fields_before_paging_and_packed_types(self):
+        archive=self.archive()
+        cases={87:'<announcement><![CDATA[<group_notice_item><datadesc>群公告正文</datadesc></group_notice_item>]]></announcement>',
+            19:'<recorditem><![CDATA[<recordinfo><dataitem><datadesc>内嵌内容A&amp;B</datadesc></dataitem></recordinfo>]]></recorditem>',
+            33:'<title>小程序正文</title>',57:'<refermsg><content>引用正文A&amp;B</content></refermsg>',
+            5:'<mmreader><item><digest>公众号摘要</digest></item></mmreader>'}
+        archive.import_observations({'source_id':'a'},{'snapshot_id':'a'},[
+            observation(native_locator=i,server_id=str(i),message_type=str((i<<32)+49),
+                body_text='<msg><?xml version="1.0"?><appmsg>'+xml+'</appmsg></msg>') for i,xml in cases.items()])
+        for sub,q in zip(cases,['群公告正文','内嵌内容','小程序正文','引用正文','公众号摘要']):
+            row,=viewer.messages(archive,search=q,message_type=49)['rows']
+            self.assertEqual(int(row['message_type'])>>32,sub)
+            self.assertIn(q,row['search_match']['snippet'])
+        pages=[viewer.messages(archive,search='A&B',limit=1,offset=i)['rows'][0] for i in (0,1)]
+        self.assertEqual(len({r['logical_id'] for r in pages}),2)
+        self.assertEqual(viewer.messages(archive,search='A&B',offset=2)['empty_diagnostic']['reason'],'empty_page')
+        self.assertEqual(viewer.messages(archive,conversation_id='absent')['empty_diagnostic']['reason'],'no_observations_in_scope')
+        self.assertEqual(viewer.messages(archive,search='absent')['empty_diagnostic']['reason'],'no_match_with_filters')
+        self.assertEqual(viewer.messages(archive,search='appmsg')['rows'][0]['search_match']['field'],'raw_only')
 
 
 if __name__=='__main__':unittest.main()

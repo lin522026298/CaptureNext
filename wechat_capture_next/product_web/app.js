@@ -111,6 +111,10 @@
   const viewQuery=()=>`view=${encodeURIComponent(archiveView)}`;
   const fmt = (n) => (typeof n === "number" ? n.toLocaleString("zh-CN") : "—");
   function bodyLabel(m){
+    const hit=m.search_match;
+    const evidence=hit ? (hit.is_representative?"代表版本":"其他观察版本")+"命中："+(hit.snippet||"仅原始字段，见详情")+"\n" : "";
+    if(m.card_label)return evidence+"["+m.card_label+"] "+(m.display_text||"仅有原始字段，见详情");
+    if(evidence && (!hit.is_representative||!hit.snippet))return evidence+bodyLabel({...m,search_match:null});
     let type;try{type=Number(BigInt(String(m.message_type))&4294967295n);}catch{return m.body_text||"[正文未知]";}
     return ({3:"[图片] · 在详情中查看",34:"[语音] · 在详情中播放",43:"[视频] · 原字段和附件状态见详情",47:"[表情] · 在详情中查看",49:"[文件／分享] · 原字段见详情"})[type]||m.body_text||"[无文本正文]";
   }
@@ -420,8 +424,12 @@
         row.append(actions);
         box.append(row);
       }
-      if (!data.rows.length)
-        box.append(element("p", "hint", "没有符合条件的消息。"));
+      if (!data.rows.length){
+        const diag=data.empty_diagnostic;
+        box.append(element("p","hint",diag?.reason==="empty_page"?"已到本页末尾，请返回前页。":
+          diag?.reason==="no_observations_in_scope"?"该账号或会话暂无归档观察，请核对范围及采集状态。":
+          "当前条件未命中，不能据此判断客户端未收到。"+(diag?.first_observed?" 归档观察时间："+diag.first_observed+" 至 "+diag.last_observed:"")));
+      }
       text("page-number", `从第 ${offset+1} 条开始`);
       $("previous").disabled = offset === 0;
       $("next").disabled = next === null;
@@ -517,6 +525,8 @@
       const blob=await response.blob();if(seq!==detailGeneration||view!==archiveView)return;
       const url=URL.createObjectURL(blob);mediaUrls.add(url);const picture=element("img","media-image");picture.src=url;picture.alt="归档候选图片";
       const matches=finished.result.content_checksum_matches;
+      const role=({sender_original:"发送前原图摘要一致",message_image:"消息图片摘要一致，不代表发送前原图",thumbnail:"缩略图，非原图",unverified_preview:"仅候选预览，非已验证原图"})[finished.result.image_role];
+      box.append(element("p","hint",role||"仅候选预览"));
       box.append(element("p",matches===false?"error":"hint",matches===true?
         "图片内容校验一致；物理文件来源仍未确认。":matches===false?"该候选的内容校验不一致，未将它关联到消息。":"原字节已完整核实；消息没有可用内容校验值，仍只是原生文件标识候选，未确认关联。"),picture);
       button.textContent="已准备图片";

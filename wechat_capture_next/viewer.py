@@ -5,6 +5,7 @@ key access belongs in this module. All untrusted strings are returned as data.
 """
 import json
 import re
+from . import special_text
 
 
 def _representatives(archive,observation='o',logical='l',*,observations=None):
@@ -88,6 +89,8 @@ def conversations(archive,*,limit=50,offset=0,search=''):
 
 def messages(archive,*,limit=50,offset=0,null_account=False,null_conversation=False,**filters):
     original=archive._db
+    search=filters.get('search') or ''
+    escaped=isinstance(search,str) and any(c in search for c in '''&<>"'\n''')
     nulls=['m.'+name+' IS NULL' for name,enabled in (('account_alias',null_account),('conversation_id',null_conversation)) if enabled]
     class Filtered:
         def execute(self,query,parameters=()):
@@ -106,8 +109,17 @@ def messages(archive,*,limit=50,offset=0,null_account=False,null_conversation=Fa
                 keys=re.sub(r'\bm\.([a-z_]+)',lambda match:('vl.' if match[1] in stored else 'vo.')+match[1],keys)
                 keys=keys.replace('JOIN message_observation o ON','JOIN observation_record o ON')
                 keys=keys.replace('JOIN message_observation so ON','JOIN observation_record so ON')
-                keys=keys.replace('so.body_text LIKE',
-                    '(SELECT body_text FROM body_content WHERE id=so.body_text) LIKE')
+                kind=str(filters.get('message_type'))
+                if re.fullmatch('[0-9]{1,10}',kind) and int(kind)<=0xffffffff:
+                    keys=keys.replace('vo.message_type=?',"(vo.message_type<>'' AND vo.message_type NOT GLOB '*[^0-9]*' AND (CAST(vo.message_type AS INTEGER)&4294967295)=CAST(? AS INTEGER))")
+                body='(SELECT body_text FROM body_content WHERE id=so.body_text)'
+                literal="so.body_text LIKE ? ESCAPE '\\'"
+                predicate=literal.replace('so.body_text',body)
+                if escaped:
+                    # These queries already use literal LIKE, not trigram FTS.
+                    # Include decoded fields before pagination, not after LIMIT.
+                    predicate="("+predicate+" OR ((CAST(so.message_type AS INTEGER)&4294967295) IN (49,10000,10002) AND wx_visible_match("+body+")))"
+                keys=keys.replace(literal,predicate)
                 ids=[row[0] for row in original.execute(keys,parameters)];expanded={}
                 for start in range(0,len(ids),200):
                     part=ids[start:start+200]
@@ -115,12 +127,31 @@ def messages(archive,*,limit=50,offset=0,null_account=False,null_conversation=Fa
                             ','.join('?' for _ in part)+')',part):expanded[row['logical_id']]=row
                 return [expanded[ident] for ident in ids]
             return original.execute(query,parameters)
+    if escaped:
+        pattern=re.compile(re.escape(search),re.ASCII|re.I)
+        original.create_function('wx_visible_match',1,lambda body:bool(pattern.search(special_text.project(body))))
     try:
         archive._db=Filtered()
         rows=archive.list_messages(limit=limit,offset=offset,**filters)
-    finally:archive._db=original
+    finally:
+        archive._db=original
+        if escaped:original.create_function('wx_visible_match',1,None)
+    for row in rows:
+        special_text.annotate(row)
+        if search:row['search_match']=special_text.evidence(archive,row,search)
+    diagnostic=None
+    if not rows:
+        where=[]; values=[]
+        for name in ('account_alias','conversation_id'):
+            if filters.get(name) is not None:
+                where.append(name+'=?');values.append(filters[name])
+        bounds=original.execute('SELECT min(event_time),max(event_time),count(*) FROM observation_record'+
+            (' WHERE '+' AND '.join(where) if where else ''),values).fetchone()
+        diagnostic=dict(reason='empty_page' if offset else 'no_observations_in_scope' if not bounds[2] else 'no_match_with_filters',
+            first_observed=bounds[0],last_observed=bounds[1],scope='archive_account_conversation_before_other_filters',
+            client_receipt_unknown=True)
     rows=decorate(archive,rows)
-    return dict(rows=rows,next_offset=offset+len(rows) if len(rows)==limit else None,
+    return dict(rows=rows,empty_diagnostic=diagnostic,next_offset=offset+len(rows) if len(rows)==limit else None,
         scope='unified_logical_messages_all_retained_observations_searchable')
 
 
@@ -143,8 +174,10 @@ def detail(archive,logical_id,*,candidate_offset=0):
     row=archive._db.execute('SELECT * FROM logical_message WHERE logical_id=?',(logical_id,)).fetchone()
     if row is None:raise KeyError('message not found')
     representative=dict(row);observations=archive.get_observations(logical_id)
+    special_text.annotate(representative)
     fields=('body_text','sender_id','event_time','message_type','server_id','conversation_id')
     for item in observations:
+        special_text.annotate(item)
         item['differences_from_representative']={k:dict(representative=representative.get(k),observed=item.get(k))
             for k in fields if representative.get(k)!=item.get(k)}
         # The expanded exact values below already preserve these JSON strings;

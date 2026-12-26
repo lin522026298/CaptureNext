@@ -160,7 +160,20 @@ class AgentArchiveTests(unittest.TestCase):
         with self.assertRaisesRegex(Refusal,'image_parameters_invalid'):export()
         self.assertFalse(target.exists())
         seal(hashlib.sha256(data).hexdigest())
-        export()
+        result=export()
+        self.assertEqual(result['image_role'],'message_image')
+        from wechat_capture_next.agent_archive import desktop_image_parameters,state_db
+        from wechat_capture_next.image_media import ImageCache
+        from contextlib import ExitStack
+        with CompactArchive(self.path,readonly=True) as archive, ExitStack() as stack:
+            ident=self.ids['one','3']
+            cache=ImageCache()
+            self.assertFalse(desktop_image_parameters(archive,self.state,self.path.parent/'other',ident))
+            ready=cache.prepare(archive,state_db(stack,self.state/'catalog.sqlite'),
+                state_db(stack,self.state/'objects.sqlite'),logical_id=ident,sha=sha,expected_md5=self.image_md5,
+                load_v2=lambda:desktop_image_parameters(archive,self.state,self.path.parent,ident))
+            self.assertEqual(ready['image_role'],'message_image')
+            self.assertFalse(cache.candidates)
         self.assertEqual(target.read_bytes(),self.png)
 
     def test_active_writer_committed_wal_visible_uncommitted_not_visible(self):

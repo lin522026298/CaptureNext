@@ -478,7 +478,10 @@ class ProductCore(DurableJobs,Coordinator):
                     if restored:
                         with closing(cold_reader(self.offline_view.state/'catalog.sqlite')) as catalog,closing(cold_reader(self.offline_view.state/'objects.sqlite')) as objects:
                             return self.image_cache.prepare(archive,catalog,objects,**args)
-                    return self.image_cache.prepare(archive,self.service.catalog.db,self.service.objects.db,**args)
+                    from .agent_archive import desktop_image_parameters
+                    return self.image_cache.prepare(archive,self.service.catalog.db,self.service.objects.db,
+                        load_v2=lambda:() if self.image_cache.candidates else desktop_image_parameters(
+                            archive,self.state,root,args['logical_id']),**args)
         if action=='index_media':return self._sync_media(strict=True)
         if action=='prepare_media':
             from .media_preview import prepare

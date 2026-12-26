@@ -189,6 +189,24 @@ def _retained_image_parameters(cache, base, state, binding, account):
         raise Refusal('image_parameters_invalid') from None
 
 
+def desktop_image_parameters(archive,state,union,ident):
+    """One request only. Never borrow a host's parameters for a restore."""
+    state=Path(state)
+    base=state.parent
+    if state.name!='state' or Path(union)!=base/'unified' or base.name!='wechat-next':
+        return ()
+    accounts=archive._db.execute('''SELECT DISTINCT o.account_alias FROM message_link l
+        JOIN observation_record o USING(observation_id) WHERE l.logical_id=? LIMIT 2''',(ident,)).fetchall()
+    if len(accounts)!=1 or not accounts[0][0]:
+        return ()
+    temporary=image_media.ImageCache()
+    try:
+        _retained_image_parameters(temporary,base,state,None,accounts[0][0])
+    except Refusal:
+        return ()
+    return temporary.candidates
+
+
 def execute(args):
     base,state,union,binding = roots(args.root)
     path = union/'archive.wua.sqlite'
@@ -232,7 +250,8 @@ def execute(args):
         voice = lambda:viewer_media.for_message(archive,args.id)
         if args.operation=='attachments':
             return dict(file_video=scoped_attachment_page(file_media.candidates(
-                    archive,catalog,args.id,after=args.after_file,limit=args.limit)),
+                    archive,catalog,args.id,after=args.after_file,limit=args.limit,
+                    objects=state_db(stack,state/'objects.sqlite'))),
                 image=scoped_attachment_page(image_media.candidates(
                     archive,catalog,args.id,after=args.after_image,limit=args.limit),image=True),voice=voice())
         if args.operation!='export':
@@ -273,6 +292,7 @@ def execute(args):
             raise Refusal('image_content_checksum_mismatch')
         image = cache.read(ready['artifact_id'])
         return dict(kind='image',representation='verified_decoded_image',mime=image.content_type,
+            image_role=ready['image_role'],matching_fields=ready['matching_content_checksum_fields'],
             raw_sha256=args.sha,**output_bytes(target,[image.data],ready['image']['sha256']))
 
 
@@ -302,7 +322,7 @@ def main(argv=None):
     if hasattr(sys.stdout,'reconfigure'):sys.stdout.reconfigure(encoding='utf-8')
     args = parse(argv)
     try:
-        if hasattr(args,'limit') and not (1<=args.limit<=100 and 0<=args.offset<=100000):
+        if hasattr(args,'limit') and not (1<=args.limit<=100 and 0<=args.offset<=2**63-1):
             raise Refusal('invalid_page')
         if getattr(args,'account',None) is not None and (not args.account.strip() or len(args.account)>200):
             raise Refusal('explicit_account_required')

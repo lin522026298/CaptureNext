@@ -52,6 +52,20 @@ class FileMediaTests(unittest.TestCase):
         self.assertFalse(result['content_checksum_matches'])
         self.assertIsNone(file_media.hints(self.archive, self.logical)['claims'][0]['md5'])
 
+    def test_late_renamed_download_requires_digest_not_size(self):
+        self.prepare(raw=b'new',path='File/changed.dat')
+        cat=self.service.catalog.db
+        wrong=publish(self.service.objects,io.BytesIO(b'old'),3)['sha256']
+        cat.execute('UPDATE asset_history SET file_sha=?',(wrong,))
+        def read():
+            return file_media.candidates(self.archive,cat,self.logical,objects=self.service.objects.db)['rows']
+        self.assertFalse(read())
+        cat.execute('INSERT INTO asset_history VALUES(?,?,?,?,?)',('current','File/different.dat',self.sha,3,'later'))
+        cat.commit()
+        self.assertEqual([r['file_sha'] for r in read()],[self.sha])
+        result=file_media.verify(self.archive,cat,self.service.objects.db,logical_id=self.logical,sha=self.sha)
+        self.assertEqual(result['status'],'linked')
+
     def test_outer_file_md5_verifies_renamed_file_not_same_name_old_file(self):
         raw = b'new synthetic document'; md5 = hashlib.md5(raw).hexdigest()
         self.prepare(f'<msg><appmsg><title>example.bin</title><type>6</type><appattach>'

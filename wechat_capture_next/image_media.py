@@ -17,7 +17,7 @@ import subprocess
 import sys
 import threading
 
-from defusedxml import ElementTree as XML
+from .special_text import parse
 from wechat_capture_v2.common import canonical
 from .media_preview import BinaryMedia
 from .union_assets import _blocks
@@ -41,15 +41,18 @@ def load_keys(cache,path):
 
 def hints(archive,logical_id):
     result=[];unsupported=0
-    for row in archive._db.execute('''SELECT o.observation_id,o.body_text FROM message_link l
+    for row in archive._db.execute('''SELECT o.observation_id,o.body_text,o.message_type FROM message_link l
         JOIN observation_record o ON o.observation_id=l.observation_id WHERE l.logical_id=?''',(logical_id,)):
         if row['body_text'] is None:continue
         body=archive.pool.get_text(row['body_text']);start=body.find('<msg')
         if start<0:continue
         if len(body)>4*1024**2:unsupported+=1;continue
-        try:root=XML.fromstring(body[start:])
+        try:
+            root=parse(body[start:])
+            expected={3:'img',47:'emoji',43:'videomsg',62:'videomsg'}.get(int(row['message_type'])&0xffffffff)
         except Exception:unsupported+=1;continue
-        for element in root.iter():
+        if root.tag!='msg' or not expected:continue
+        for element in root.findall(expected):
             tag=element.tag.rsplit('}',1)[-1]
             allowed={'img':('md5','originsourcemd5','cdnthumbmd5'),'emoji':('md5',),'videomsg':('cdnthumbmd5',)}.get(tag,())
             for field in allowed:
@@ -224,10 +227,11 @@ class ImageCache:
                 raw_preserved=True,sha256_original_bytes_verified=True)
             if entry is None:
                 command=([sys.executable,'--media-worker'] if getattr(sys,'frozen',False) else [sys.executable,'-m','wechat_capture_next.media_decode'])
+                supplied=None
                 if load_v2 is not None and raw.startswith(bytes.fromhex('070856320807')):
-                    load_v2()
+                    supplied=load_v2()
                 request=dict(kind='image_bytes',data=base64.b64encode(raw).decode('ascii'),
-                    candidates=[dict(aes_hex=c.key.hex(),xor_byte=c.xor_byte) for c in self.candidates])
+                    candidates=[dict(aes_hex=c.key.hex(),xor_byte=c.xor_byte) for c in (supplied or self.candidates)])
                 raw_container='v2' if raw.startswith(bytes.fromhex('070856320807')) else 'v1' if raw.startswith(bytes.fromhex('070856310807')) else 'other'
                 del raw
                 result=subprocess.run(command,input=json.dumps(request),text=True,capture_output=True,timeout=60,
@@ -252,7 +256,11 @@ class ImageCache:
             else:self.entries.move_to_end(ident)
             binary,metadata=entry
             matches=[c for c in listing['hints'] if c['md5']==metadata['md5']]
+            roles={c['role'] for c in matches}
+            role=('sender_original' if 'original' in roles else 'message_image' if 'image' in roles
+                  else 'thumbnail' if 'thumbnail' in roles else 'unverified_preview')
             return dict(status='ready',artifact_id=ident,raw_sha=sha,raw_preserved=True,image=metadata,reused=reused,
+                image_role=role,
                 sha256_original_bytes_verified=True,content_checksum_matches=metadata['md5']==expected_md5 if expected_md5 is not None else None,
                 content_checksum_matches_any_explicit_field=bool(matches),matching_content_checksum_fields=matches,
                 association=('candidate_content_checksum_unavailable_origin_unconfirmed' if expected_md5 is None else

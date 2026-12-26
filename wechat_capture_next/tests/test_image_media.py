@@ -34,12 +34,21 @@ class ImageTests(unittest.TestCase):
         args=dict(logical_id=self.message['logical_id'],sha=self.sha,expected_md5=self.md5)
         result=cache.prepare(self.archive,self.service.catalog.db,self.service.objects.db,**args)
         self.assertTrue(result['content_checksum_matches']);self.assertFalse(result['origin_link_confirmed'])
+        self.assertEqual(result['image_role'],'message_image')
         self.assertEqual(cache.read(result['artifact_id']).data,self.image)
         self.assertTrue(cache.prepare(self.archive,self.service.catalog.db,self.service.objects.db,**args)['reused'])
         self.assertEqual(before,[db.total_changes for db in (self.archive._db,self.service.catalog.db,self.service.objects.db)])
         self.assertEqual(self.archive._db.execute("SELECT count(*) FROM logical_message WHERE message_type='3'").fetchone()[0],2)
         cache.clear();self.assertEqual(cache.bytes,0)
         with self.assertRaises(KeyError):cache.read(result['artifact_id'])
+    def test_quote_cannot_authorize_inner_picture(self):
+        self.prepare()
+        self.archive.import_observations(dict(source_id='quote'),dict(snapshot_id='quote'),[
+            observation(native_locator=55,server_id='551',message_type='49',
+            body_text='<msg><appmsg><refermsg><msg><img md5="'+self.md5+'"/></msg></refermsg></appmsg></msg>')])
+        mid=self.archive.list_messages(message_type=49)[0]['logical_id']
+        self.assertFalse(image_media.hints(self.archive,mid)[0])
+
     def test_unsupported_original_and_tampered_claim_do_not_become_links(self):
         self.prepare(raw=b'not an image but an archived original');cache=image_media.ImageCache()
         result=cache.prepare(self.archive,self.service.catalog.db,self.service.objects.db,logical_id=self.message['logical_id'],sha=self.sha,expected_md5=self.md5)

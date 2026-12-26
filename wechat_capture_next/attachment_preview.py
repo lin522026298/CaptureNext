@@ -105,7 +105,7 @@ only byte payloads are reused. Association evidence is rebuilt per message.
             self.bytes = 0
 
     def prepare(self, archive, catalog, objects, *, logical_id, sha, kind=None):
-        row = file_media._selected(archive, catalog, logical_id, sha, kind)
+        row = file_media._selected(archive, catalog, logical_id, sha, kind, objects)
         if objects.execute('SELECT 1 FROM file WHERE hash=?', (sha,)).fetchone() is None:
             return dict(status='file_missing', preview_status='file_missing',
                 file_sha=sha, raw_sha=sha, bytes=row['bytes'],

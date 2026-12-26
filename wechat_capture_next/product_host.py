@@ -81,9 +81,18 @@ def product_read(core, path, query):
                 with closing(sqlite3.connect(catalog_path.as_uri()+'?mode=ro'+('&immutable=1' if restored else ''),uri=True)) as catalog:
                     catalog.row_factory=sqlite3.Row;catalog.execute('PRAGMA query_only=ON');catalog.execute('BEGIN')
                     from .file_media import candidates as attachment_candidates
-                    if path=='/api/attachment-candidates':return attachment_candidates(archive,catalog,ident,after=query.get('after',[''])[0])
+                    def files(after=''):
+                        objects_path=state/'objects.sqlite'
+                        if not objects_path.exists():
+                            return attachment_candidates(archive,catalog,ident,after=after)
+                        _file(objects_path)
+                        with closing(sqlite3.connect(objects_path.as_uri()+'?mode=ro'+('&immutable=1' if restored else ''),uri=True)) as objects:
+                            objects.row_factory=sqlite3.Row
+                            objects.execute('BEGIN')
+                            return attachment_candidates(archive,catalog,ident,objects=objects,after=after)
+                    if path=='/api/attachment-candidates':return files(query.get('after',[''])[0])
                     images=candidates(archive,catalog,ident,after=query.get('after',[''])[0])
-                    attachments=attachment_candidates(archive,catalog,ident) if path=='/api/message-detail' else None
+                    attachments=files() if path=='/api/message-detail' else None
                 if path=='/api/image-candidates':return images
                 result=viewer.detail(archive,ident,candidate_offset=offset);result['images']=images;result['attachments']=attachments;return result
         if path == '/api/union-backups':
